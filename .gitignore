@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Virtual Env
+venv/
+.env
+
+# Logs
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Runtime Data
+snapshots/
+storage/
+uploads/
+
+# Binaries / Tools
+ollama_bin/
+ollama
+ollama_run
+qdrant
+*.tar.gz
+
+# IDE
+.idea/
+.vscode/
+
+# Testing
+.coverage
+htmlcov/

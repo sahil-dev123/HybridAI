@@ -1,0 +1,1032 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hybrid AI | Knowledge Graph & Document RAG</title>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Marked.js for Markdown -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <style>
+        :root {
+            /* Premium Color Palette */
+            --bg-main: #0b0e14;
+            --bg-sidebar: #11151c;
+            --bg-surface: #1a1f29;
+            --accent-primary: #6366f1; /* Indigo */
+            --accent-secondary: #a855f7; /* Purple */
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --border-clr: rgba(255, 255, 255, 0.08);
+            --glass-bg: rgba(26, 31, 41, 0.6);
+            --gradient-main: linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-secondary) 100%);
+            --shadow-lg: 0 10px 25px -5px rgba(0, 0, 0, 0.3);
+            --radius-inner: 12px;
+            --radius-outer: 20px;
+
+            /* Confidence Colors */
+            --conf-high: #3fb950;
+            --conf-med: #e3b341;
+            --conf-low: #f85149;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            scrollbar-width: thin;
+            scrollbar-color: var(--accent-primary) var(--bg-main);
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-main);
+            color: var(--text-primary);
+            height: 100vh;
+            display: flex;
+            overflow: hidden;
+        }
+
+        /* --- Highly Visible Scrollbar --- */
+        .sidebar::-webkit-scrollbar {
+            width: 10px;
+            display: block !important;
+        }
+        .sidebar::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.3);
+        }
+        .sidebar::-webkit-scrollbar-thumb {
+            background: #a855f7; /* High-contrast Purple */
+            border-radius: 10px;
+            box-shadow: inset 0 0 6px rgba(0,0,0,0.5);
+        }
+        .sidebar::-webkit-scrollbar-thumb:hover {
+            background: #6366f1;
+        }
+
+        /* --- Sidebar --- */
+        .sidebar {
+            width: 320px;
+            height: 100vh;
+            background-color: var(--bg-sidebar);
+            border-right: 1px solid var(--border-clr);
+            display: flex;
+            flex-direction: column;
+            padding: 24px;
+            z-index: 100;
+            overflow-y: scroll !important; /* Force visibility */
+            flex-shrink: 0;
+        }
+        
+        /* Hide default scrollbar for chat area to keep it clean, but keep sidebar visible */
+        #chat-messages::-webkit-scrollbar { width: 4px; }
+        #chat-messages::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 32px;
+            padding: 0 4px;
+        }
+
+        .logo i {
+            font-size: 24px;
+            background: var(--gradient-main);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .logo h1 {
+            font-family: 'Outfit', sans-serif;
+            font-size: 20px;
+            font-weight: 800;
+            letter-spacing: -0.5px;
+        }
+
+        .section-title {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-secondary);
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .section-title i { opacity: 0.7; }
+
+        .control-panel {
+            margin-bottom: 40px;
+        }
+
+        .btn-sync {
+            width: 100%;
+            background: var(--gradient-main);
+            color: white;
+            border: none;
+            padding: 12px;
+            border-radius: var(--radius-inner);
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 4px 15px rgba(99, 102, 241, 0.3);
+        }
+
+        .btn-sync:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(99, 102, 241, 0.4);
+        }
+
+        .btn-sync i.spinning {
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+
+        /* --- Ingestion Card --- */
+        .ingestion-area {
+            background-color: var(--bg-surface);
+            border: 1px dashed rgba(255, 255, 255, 0.1);
+            border-radius: var(--radius-inner);
+            padding: 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            margin-top: 10px;
+        }
+
+        .ingestion-area:hover {
+            border-color: var(--accent-primary);
+            background-color: rgba(99, 102, 241, 0.05);
+        }
+
+        .ingestion-area i {
+            font-size: 28px;
+            color: var(--accent-primary);
+            margin-bottom: 10px;
+        }
+
+        .ingestion-area p {
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+
+        .file-list {
+            margin-top: 24px;
+            /* removed flex: 1 and overflow-y from the generic container */
+        }
+
+        /* --- Scrollable Database Lists --- */
+        #managed-files, #pager-files {
+            max-height: 180px;
+            overflow-y: auto;
+            border: 1px dashed rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+            padding: 8px;
+            background: rgba(0, 0, 0, 0.1);
+            scrollbar-width: thin;
+            scrollbar-color: var(--accent-primary) rgba(0,0,0,0.2);
+        }
+
+        #managed-files::-webkit-scrollbar, #pager-files::-webkit-scrollbar {
+            width: 8px;
+            display: block !important;
+        }
+        #managed-files::-webkit-scrollbar-track, #pager-files::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 10px;
+        }
+        #managed-files::-webkit-scrollbar-thumb, #pager-files::-webkit-scrollbar-thumb {
+            background: #6366f1; /* High-contrast */
+            border-radius: 10px;
+        }
+
+        .doc-item {
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 8px;
+            padding: 10px 12px;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border: 1px solid transparent;
+            transition: all 0.2s ease;
+        }
+
+        .doc-item:hover {
+            border-color: rgba(255, 255, 255, 0.1);
+            background: rgba(255, 255, 255, 0.06);
+        }
+
+        .doc-info {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            overflow: hidden;
+        }
+
+        .doc-info i { color: #50e3c2; font-size: 14px; }
+
+        .doc-name {
+            font-size: 12px;
+            font-weight: 500;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            color: #d1d5db;
+        }
+
+        .btn-del {
+            background: none;
+            border: none;
+            color: #ef4444;
+            cursor: pointer;
+            padding: 4px;
+            font-size: 12px;
+            opacity: 0.6;
+            transition: opacity 0.2s;
+        }
+
+        .btn-del:hover { opacity: 1; }
+
+        /* --- Main Content --- */
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background-image: 
+                radial-gradient(circle at 10% 10%, rgba(99, 102, 241, 0.03) 0%, transparent 40%),
+                radial-gradient(circle at 90% 90%, rgba(168, 85, 247, 0.03) 0%, transparent 40%);
+            position: relative;
+        }
+
+        /* --- Chat Header --- */
+        .chat-header {
+            height: 72px;
+            padding: 0 40px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid var(--border-clr);
+            backdrop-filter: blur(10px);
+            background: rgba(11, 14, 20, 0.7);
+        }
+
+        .mode-selector {
+            display: flex;
+            background: #1e293b;
+            padding: 4px;
+            border-radius: 10px;
+            gap: 4px;
+        }
+
+        .mode-btn {
+            font-size: 12px;
+            padding: 6px 14px;
+            border-radius: 8px;
+            border: none;
+            background: transparent;
+            color: var(--text-secondary);
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+
+        .mode-btn.active {
+            background: var(--bg-sidebar);
+            color: var(--text-primary);
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+        }
+
+        /* --- Enhanced UI Components --- */
+        .engine-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border-clr);
+            margin-bottom: 8px;
+        }
+
+        .metrics-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid var(--border-clr);
+            font-size: 11px;
+            color: var(--text-secondary);
+        }
+
+        .metric-pill {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            background: rgba(0, 0, 0, 0.2);
+            padding: 2px 8px;
+            border-radius: 4px;
+        }
+
+        .metric-pill i { font-size: 10px; opacity: 0.8; }
+
+        .confidence-tag {
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 10px;
+        }
+        .conf-high { color: var(--conf-high); background: rgba(63, 185, 80, 0.1); border: 1px solid rgba(63, 185, 80, 0.2); }
+        .conf-medium { color: var(--conf-med); background: rgba(227, 179, 65, 0.1); border: 1px solid rgba(227, 179, 65, 0.2); }
+        .conf-low { color: var(--conf-low); background: rgba(248, 81, 73, 0.1); border: 1px solid rgba(248, 81, 73, 0.2); }
+
+        .try-engine-group {
+            display: flex;
+            gap: 8px;
+            margin-top: 12px;
+        }
+
+        .btn-action {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border-clr);
+            color: var(--text-secondary);
+            padding: 6px 10px;
+            border-radius: 6px;
+            font-size: 11px;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .btn-action:hover {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: var(--accent-primary);
+            color: var(--text-primary);
+        }
+
+        .source-box {
+            margin-top: 12px;
+            background: rgba(0, 0, 0, 0.15);
+            border-radius: 8px;
+            padding: 10px;
+            border: 1px solid var(--border-clr);
+        }
+
+        .source-link {
+            display: block;
+            font-size: 12px;
+            color: var(--accent-primary);
+            text-decoration: none;
+            margin-bottom: 4px;
+        }
+
+        .warning-banner {
+            background: rgba(248, 81, 73, 0.1);
+            border: 1px solid var(--conf-low);
+            color: var(--conf-low);
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-size: 13px;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .reasoning-toggle {
+            font-size: 11px;
+            color: var(--text-secondary);
+            cursor: pointer;
+            margin-top: 10px;
+            display: inline-block;
+            border-bottom: 1px dashed var(--text-secondary);
+        }
+
+        .reasoning-panel {
+            display: none;
+            margin-top: 10px;
+            padding: 12px;
+            background: rgba(255, 255, 255, 0.02);
+            border-radius: 6px;
+            font-size: 12px;
+            border-left: 2px solid var(--accent-primary);
+        }
+
+        .thinking-text {
+            font-size: 12px;
+            color: var(--text-secondary);
+            font-style: italic;
+            margin-left: 10px;
+        }
+
+        /* --- Messages Area --- */
+        #chat-messages {
+            flex: 1;
+            padding: 40px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+            scroll-behavior: smooth;
+        }
+
+        .message {
+            display: flex;
+            gap: 16px;
+            max-width: 85%;
+            animation: slideIn 0.3s ease-out;
+            position: relative;
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .avatar {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            font-size: 16px;
+        }
+
+        .message.bot .avatar {
+            background: var(--gradient-main);
+            color: white;
+            box-shadow: 0 4px 10px rgba(99, 102, 241, 0.2);
+        }
+
+        .message.user .avatar {
+            background: #334155;
+            color: #94a3b8;
+        }
+
+        .message-content {
+            background-color: var(--bg-surface);
+            padding: 16px 20px;
+            border-radius: var(--radius-inner);
+            font-size: 15px;
+            line-height: 1.6;
+            color: #e2e8f0;
+            border: 1px solid var(--border-clr);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .message.user {
+            align-self: flex-end;
+            flex-direction: row-reverse;
+        }
+
+        .message.user .message-content {
+            background: #1e293b;
+            border-color: rgba(99, 102, 241, 0.2);
+            color: #f1f5f9;
+        }
+
+        .source-badge {
+            position: absolute;
+            top: -22px;
+            left: 52px;
+            font-size: 10px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--accent-primary);
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .source-badge.docs { color: #10b981; }
+        .source-badge.pager-badge { color: #f59e0b; }
+        .source-badge.hybrid-badge { color: #ec4899; }
+
+        /* Markdown styling inside messages */
+        .message-content h1, .message-content h2 { margin: 10px 0; font-size: 1.1em; color: var(--accent-primary); }
+        .message-content p { margin-bottom: 8px; }
+        .message-content code {
+            background: #000;
+            color: #50e3c2;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.9em;
+        }
+        .message-content pre {
+            background: #000;
+            padding: 12px;
+            border-radius: 8px;
+            margin: 12px 0;
+            overflow-x: auto;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .message-content pre code { background: none; padding: 0; color: #d1d5db; }
+        .message-content table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 12px 0;
+            font-size: 13px;
+        }
+        .message-content th, .message-content td {
+            border: 1px solid #334155;
+            padding: 8px 12px;
+            text-align: left;
+        }
+        .message-content th { background: #1e293b; color: var(--accent-primary); font-weight: 700; }
+
+        /* --- Footer / Input --- */
+        .chat-footer {
+            padding: 24px 40px 32px;
+            backdrop-filter: blur(10px);
+            background: rgba(11, 14, 20, 0.7);
+        }
+
+        .input-wrapper {
+            max-width: 900px;
+            margin: 0 auto;
+            background-color: #1e293b;
+            border: 1px solid var(--border-clr);
+            border-radius: var(--radius-outer);
+            display: flex;
+            padding: 8px 12px;
+            align-items: center;
+            gap: 12px;
+            transition: all 0.3s;
+            box-shadow: var(--shadow-lg);
+        }
+
+        .input-wrapper:focus-within {
+            border-color: var(--accent-primary);
+            box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.1);
+            transform: translateY(-2px);
+        }
+
+        #user-input {
+            flex: 1;
+            background: transparent;
+            border: none;
+            color: white;
+            font-family: inherit;
+            font-size: 15px;
+            padding: 10px;
+            outline: none;
+        }
+
+        .btn-send {
+            width: 42px;
+            height: 42px;
+            background: var(--gradient-main);
+            border: none;
+            border-radius: 14px;
+            color: white;
+            cursor: pointer;
+            transition: transform 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .btn-send:hover { transform: scale(1.05); }
+        .btn-send:active { transform: scale(0.95); }
+
+        /* --- Thinking Indicator --- */
+        .thinking {
+            display: flex;
+            gap: 4px;
+            padding: 8px 0;
+        }
+        .dot {
+            width: 6px; height: 6px;
+            background: var(--text-secondary);
+            border-radius: 50%;
+            animation: bounce 1.4s infinite ease-in-out both;
+        }
+        .dot:nth-child(1) { animation-delay: -0.32s; }
+        .dot:nth-child(2) { animation-delay: -0.16s; }
+        @keyframes bounce { 0%, 80%, 100% { transform: scale(0); } 40% { transform: scale(1); } }
+
+        /* --- Debug Styles --- */
+        .debug-toggle {
+            font-size: 11px;
+            color: var(--accent-primary);
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            margin-top: 12px;
+            font-weight: 700;
+        }
+        .debug-block {
+            display: none;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 8px;
+            padding: 10px;
+            margin-top: 10px;
+            font-family: 'Fira Code', monospace;
+            font-size: 11px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        .perf-metric {
+            font-size: 10px;
+            color: var(--text-secondary);
+            margin-top: 4px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Sidebar -->
+    <aside class="sidebar">
+        <div class="logo">
+            <i class="fas fa-brain"></i>
+            <h1>Hybrid AI</h1>
+        </div>
+
+
+        <div class="control-panel">
+            <div class="section-title"><i class="fas fa-database"></i> Knowledge Graph</div>
+            <button class="btn-sync" id="sync-btn" onclick="syncGraph()">
+                <i class="fas fa-sync-alt"></i> Sync with PG
+            </button>
+            <p id="sync-msg" style="font-size: 10px; color: var(--text-secondary); margin-top: 8px; text-align: center;"></p>
+        </div>
+
+        <div class="control-panel">
+            <div class="section-title"><i class="fas fa-microchip"></i> Agentic Controls</div>
+            <button class="btn-sync" onclick="resetMemory()" style="background: rgba(239, 68, 68, 0.15); border: 1px solid #ef4444; color: #ef4444; box-shadow: none;">
+                <i class="fas fa-memory"></i> Clear Engine Memory
+            </button>
+        </div>
+        <div class="control-panel">
+            <div class="section-title"><i class="fas fa-file-export"></i> Document RAG</div>
+            <div class="ingestion-area" onclick="document.getElementById('file-input-rag').click()" style="padding: 12px;">
+                <i class="fas fa-cloud-upload-alt" style="font-size: 20px; margin-bottom: 4px;"></i>
+                <p>Upload to Vector RAG</p>
+                <input type="file" id="file-input-rag" hidden accept=".pdf,.doc,.docx,.txt" onchange="uploadFile(this, 'rag')">
+            </div>
+            <div id="upload-status-rag" style="font-size: 11px; margin-top: 8px; text-align: center;"></div>
+        </div>
+
+        <div class="file-list">
+            <div class="section-title" style="justify-content: space-between;">
+                <span><i class="fas fa-database"></i> Vector Database</span>
+                <i class="fas fa-sync-alt" style="cursor: pointer; opacity: 1;" onclick="loadFiles()" title="Refresh Vector DB"></i>
+            </div>
+            <div id="managed-files">
+                <!-- Populated by JS -->
+            </div>
+        </div>
+
+        <div class="control-panel">
+            <div class="section-title"><i class="fas fa-file-export"></i> Document Pager</div>
+            <div class="ingestion-area" onclick="document.getElementById('file-input-pager').click()" style="padding: 12px;">
+                <i class="fas fa-file-upload" style="font-size: 20px; margin-bottom: 4px; color: #f59e0b;"></i>
+                <p>Upload exclusively to Pager DB</p>
+                <input type="file" id="file-input-pager" hidden accept=".pdf,.doc,.docx,.txt" onchange="uploadFile(this, 'pager')">
+            </div>
+            <div id="upload-status-pager" style="font-size: 11px; margin-top: 8px; text-align: center;"></div>
+        </div>
+
+        <div class="file-list">
+            <div class="section-title" style="justify-content: space-between;">
+                <span><i class="fas fa-database"></i> Pager Database</span>
+                <i class="fas fa-sync-alt" style="cursor: pointer; opacity: 1;" onclick="loadPagerFiles()" title="Refresh Pager DB"></i>
+            </div>
+            <div id="pager-files">
+                <!-- Populated by JS -->
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+        <header class="chat-header">
+            <div style="display: flex; gap: 20px; align-items: center;">
+                <span class="section-title" style="margin: 0;"><i class="fas fa-comments"></i> Neural Interface</span>
+            </div>
+            <div class="mode-selector">
+                <button class="mode-btn active" onclick="setMode('auto', this)">Auto</button>
+                <button class="mode-btn" onclick="setMode('graph', this)">Graph</button>
+                <button class="mode-btn" onclick="setMode('rag', this)">RAG</button>
+                <button class="mode-btn" onclick="setMode('pager', this)">Pager</button>
+            </div>
+        </header>
+
+        <section id="chat-messages">
+            <!-- Messages go here -->
+            <div style="text-align: center; margin-top: 100px; opacity: 0.3;">
+                <i class="fas fa-robot" style="font-size: 64px; margin-bottom: 20px;"></i>
+                <h2>System Online</h2>
+                <p>Integrated Graph + RAG Intelligence Engine</p>
+            </div>
+        </section>
+
+        <footer class="chat-footer">
+            <div class="input-wrapper">
+                <input type="text" id="user-input" placeholder="Query the system (e.g., 'List all employees' or 'Who is Naresh?')..." onkeydown="if(event.key==='Enter') sendMessage()">
+                <button class="btn-send" onclick="sendMessage()"><i class="fas fa-paper-plane"></i></button>
+            </div>
+        </footer>
+    </main>
+
+    <script>
+        const API_BASE = "";
+        let currentMode = "auto";
+
+        // --- Init ---
+        loadFiles();
+        loadPagerFiles();
+        initRotatingPlaceholder();
+
+        // --- Part 7: Rotating Placeholder ---
+        function initRotatingPlaceholder() {
+            const input = document.getElementById('user-input');
+            const placeholders = [
+                "Find where 'memory size' is mentioned",
+                "Explain RAG architecture",
+                "List all employees in Sales",
+                "Who reports to Naresh?",
+                "What are the benefits of Graph RAG?"
+            ];
+            let idx = 0;
+            setInterval(() => {
+                input.placeholder = "Try: " + placeholders[idx];
+                idx = (idx + 1) % placeholders.length;
+            }, 4000);
+        }
+
+
+
+        function setMode(mode, btn) {
+            currentMode = mode;
+            document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+        }
+
+        // --- API Calls ---
+        async function loadFiles() {
+            try {
+                const res = await fetch(`${API_BASE}/documents`);
+                const data = await res.json();
+                renderFileList(data.documents, 'managed-files');
+            } catch (e) { console.error(e); }
+        }
+
+        async function loadPagerFiles() {
+            try {
+                const res = await fetch(`${API_BASE}/pager-documents`);
+                const data = await res.json();
+                renderFileList(data.documents, 'pager-files', true);
+            } catch (e) { console.error(e); }
+        }
+
+        function renderFileList(files, containerId, isPager = false) {
+            const container = document.getElementById(containerId);
+            if(!files || files.length === 0) {
+                container.innerHTML = `<p style="font-size: 11px; color: var(--text-secondary); text-align: center;">No active files</p>`;
+                return;
+            }
+            container.innerHTML = files.map(f => `
+                <div class="doc-item">
+                    <div class="doc-info">
+                        <i class="fas fa-file-lines"></i>
+                        <span class="doc-name" title="${f}">${f}</span>
+                    </div>
+                    <button class="btn-del" onclick="deleteFile('${f}', ${isPager})"><i class="fas fa-trash-alt"></i></button>
+                </div>
+            `).join('');
+        }
+
+        async function uploadFile(input, target = 'both') {
+            const file = input.files[0];
+            if(!file) return;
+
+            const statusId = target === 'pager' ? 'upload-status-pager' : 'upload-status-rag';
+            const status = document.getElementById(statusId);
+            status.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Ingesting...`;
+            
+            const formData = new FormData();
+            formData.append('file', file);
+
+            try {
+                const res = await fetch(`${API_BASE}/ingest?target=${target}`, { method: 'POST', body: formData });
+                const data = await res.json();
+                status.innerHTML = `<span style="color: #10b981"><i class="fas fa-check"></i> ${data.chunks} chunks saved</span>`;
+                if(target === 'rag' || target === 'both') loadFiles();
+                if(target === 'pager' || target === 'both') loadPagerFiles();
+                input.value = "";
+                setTimeout(() => status.innerHTML = "", 5000);
+            } catch (e) {
+                status.innerHTML = `<span style="color: #ef4444">Upload Failed</span>`;
+            }
+        }
+
+        async function deleteFile(name, isPager = false) {
+            if(!confirm(`Exterminate record "${name}" from memory?`)) return;
+            try {
+                if (isPager) {
+                    await fetch(`${API_BASE}/pager-document?file_name=${encodeURIComponent(name)}`, { method: 'DELETE' });
+                    loadPagerFiles();
+                } else {
+                    await fetch(`${API_BASE}/document?file_name=${encodeURIComponent(name)}`, { method: 'DELETE' });
+                    loadFiles();
+                }
+            } catch (e) { console.error(e); }
+        }
+
+        async function resetMemory() {
+            if(!confirm("Wipe recent context? The agent will forget the current conversation.")) return;
+            try {
+                const res = await fetch(`${API_BASE}/reset-memory`, { method: 'POST' });
+                const data = await res.json();
+                alert(data.message);
+                // Clear the chat display too for a fresh start
+                document.getElementById('chat-messages').innerHTML = `
+                    <div style="text-align: center; margin-top: 100px; opacity: 0.3;">
+                        <i class="fas fa-robot" style="font-size: 64px; margin-bottom: 20px;"></i>
+                        <h2>Memory Wiped</h2>
+                        <p>Integrated Graph + RAG Intelligence Engine (Fresh Start)</p>
+                    </div>
+                `;
+            } catch (e) { alert("Memory reset failed."); }
+        }
+
+        async function syncGraph() {
+            const btn = document.getElementById('sync-btn');
+            const icon = btn.querySelector('i');
+            const msg = document.getElementById('sync-msg');
+            
+            icon.classList.add('spinning');
+            btn.disabled = true;
+            msg.innerText = "Connecting to PostgreSQL...";
+
+            try {
+                const res = await fetch(`${API_BASE}/sync-graph`, { method: 'POST' });
+                const data = await res.json();
+                msg.innerHTML = `<i class="fas fa-info-circle"></i> Synced ${data.employees} employees.`;
+            } catch (e) {
+                msg.innerHTML = `<span style="color: #ef4444">Sync Error</span>`;
+            } finally {
+                icon.classList.remove('spinning');
+                btn.disabled = false;
+            }
+        }
+
+        let lastQuery = "";
+
+        async function sendMessage(overrideMode = null) {
+            const input = document.getElementById('user-input');
+            const query = (overrideMode ? lastQuery : input.value.trim());
+            if(!query) return;
+
+            const mode = overrideMode || currentMode;
+            if(!overrideMode) input.value = "";
+            lastQuery = query;
+
+            if(!overrideMode) {
+                appendMessage('user', query);
+            }
+
+            const chat = document.getElementById('chat-messages');
+            const thinkingId = 'thinking-' + Date.now();
+            const thinking = document.createElement('div');
+            thinking.className = 'message bot';
+            thinking.id = thinkingId;
+            thinking.innerHTML = `
+                <div class="avatar"><i class="fas fa-bolt"></i></div>
+                <div class="message-content">
+                    <div class="thinking">
+                        <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+                        <span class="thinking-text" id="${thinkingId}-text">Routing query...</span>
+                    </div>
+                </div>`;
+            chat.appendChild(thinking);
+            chat.scrollTop = chat.scrollHeight;
+
+            const textEl = document.getElementById(`${thinkingId}-text`);
+            const thinkingMsgs = [" Routing query...", " Retrieving documents...", " Generating answer..."];
+            let tIdx = 0;
+            const tInterval = setInterval(() => {
+                tIdx = (tIdx + 1) % thinkingMsgs.length;
+                if(textEl) textEl.innerText = thinkingMsgs[tIdx];
+            }, 1000);
+
+            try {
+                const res = await fetch(`${API_BASE}/query?q=${encodeURIComponent(query)}&mode=${mode}`);
+                const data = await res.json();
+                
+                clearInterval(tInterval);
+                thinking.remove();
+                
+                appendMessage('bot', data.answer, data.source, data.sources, data.confidence);
+            } catch (e) {
+                clearInterval(tInterval);
+                thinking.remove();
+                appendMessage('bot', " Service Error: Unable to process query.");
+            }
+        }
+
+        function appendMessage(role, text, source = null, sources = [], confidence = 'low') {
+            const chat = document.getElementById('chat-messages');
+            const msg = document.createElement('div');
+            msg.className = `message ${role}`;
+            
+            let avatarHtml = role === 'bot' ? '<i class="fas fa-bolt"></i>' : '<i class="fas fa-user"></i>';
+
+            if (role === 'user') {
+                msg.innerHTML = `<div class="avatar">${avatarHtml}</div><div class="message-content">${text}</div>`;
+                chat.appendChild(msg);
+                chat.scrollTop = chat.scrollHeight;
+                return;
+            }
+
+            let formattedText = marked.parse(text);
+
+            let badgeHtml = '';
+            if (source) {
+                const iconMap = { 'graph': '📊 GRAPH', 'rag': '📄 DOCUMENT', 'pager': '🔎 PAGER' };
+                const label = iconMap[source.toLowerCase()] || source.toUpperCase();
+                badgeHtml = `<div class="engine-badge"><i class="fas fa-microchip"></i> ${label} MODE</div>`;
+            }
+
+            let warningHtml = '';
+            const confLower = (confidence || 'low').toLowerCase();
+            if (confLower === 'low' || text.toLowerCase().includes('no results found')) {
+                warningHtml = `<div class="warning-banner"><i class="fas fa-exclamation-triangle"></i> 
+                                ${text.toLowerCase().includes('no results') ? 'No direct match found — showing inferred answer' : 'Low confidence answer — no exact match found'}</div>`;
+            }
+
+            let actionsHtml = `
+                <div class="try-engine-group">
+                    <button class="btn-action" onclick="sendMessage('graph')"><i class="fas fa-redo"></i> Try with Graph</button>
+                    <button class="btn-action" onclick="sendMessage('rag')"><i class="fas fa-redo"></i> Try with RAG</button>
+                    <button class="btn-action" onclick="sendMessage('pager')"><i class="fas fa-redo"></i> Try with Pager</button>
+                </div>
+            `;
+
+            let sourcesHtml = '';
+            if (sources && sources.length > 0) {
+                sourcesHtml = `
+                    <div class="source-box">
+                        <div style="font-size: 11px; font-weight: 700; margin-bottom: 8px; opacity: 0.8;"><i class="fas fa-book"></i> SOURCES</div>
+                        ${sources.map(s => {
+                            const name = typeof s === 'string' ? s : (s.source || s.filename);
+                            const meta = s.page ? ` (Page ${s.page})` : (s.chunk ? ` (Chunk ${s.chunk})` : '');
+                            return `<span class="source-link">📄 ${name}${meta}</span>`;
+                        }).join('')}
+                    </div>
+                `;
+            }
+
+            msg.innerHTML = `
+                <div class="avatar">${avatarHtml}</div>
+                <div class="message-content">
+                    ${badgeHtml}
+                    ${warningHtml}
+                    ${formattedText}
+                    ${sourcesHtml}
+                    ${actionsHtml}
+
+                </div>
+            `;
+
+            chat.appendChild(msg);
+            chat.scrollTop = chat.scrollHeight;
+        }
+
+        function toggleDebug() {
+            const blocks = document.querySelectorAll('.debug-block');
+            blocks.forEach(b => b.style.display = b.style.display === 'block' ? 'none' : 'block');
+        }
+
+
+    </script>
+</body>
+</html>
